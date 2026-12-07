@@ -1257,6 +1257,7 @@ def send_teams_reply_notification(
     industry: str = "",
     timestamp: str = "",
     message_id: str = "",
+    force: bool = False,
 ) -> Dict[str, Any]:
     """Sends an inbound Teams card for email replies (Positive, Negative, Neutral, Other) strictly once per message."""
     enabled = getattr(settings, "EMAIL_TEAMS_CARD_ENABLED", True)
@@ -1269,7 +1270,7 @@ def send_teams_reply_notification(
         logger.warning("TEAMS_WEBHOOK_URL is not configured.")
         return {"status": "skipped", "reason": "TEAMS_WEBHOOK_URL not configured"}
 
-    if message_id and not claim_teams_notification_id(message_id):
+    if message_id and not force and not claim_teams_notification_id(message_id):
         logger.info(f"⏭️ Duplicate Teams reply card prevented for message_id={message_id} ({email}).")
         return {"status": "skipped", "reason": "duplicate_prevented", "message_id": message_id}
 
@@ -1361,8 +1362,19 @@ def send_teams_reply_notification(
         ],
     }
 
+    payload = {
+        "type": "message",
+        "attachments": [
+            {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": None,
+                "content": card,
+            }
+        ],
+    }
+
     try:
-        r = requests.post(webhook_url, json=card, headers={"Content-Type": "application/json"}, timeout=15)
+        r = requests.post(webhook_url, json=payload, headers={"Content-Type": "application/json"}, timeout=15)
         logger.info(f"Teams reply card response: {r.status_code}")
         return {"status": "sent", "http_code": r.status_code, "message_id": message_id}
     except Exception as e:
@@ -1380,6 +1392,7 @@ def send_teams_bounce_notification(
     industry: str = "",
     timestamp: str = "",
     message_id: str = "",
+    force: bool = False,
 ) -> Dict[str, Any]:
     """Sends an independent Teams alert card when an outreach email bounces or fails delivery, strictly once per message."""
     enabled = getattr(
@@ -1396,7 +1409,7 @@ def send_teams_bounce_notification(
         logger.warning("TEAMS_WEBHOOK_URL is not configured.")
         return {"status": "skipped", "reason": "TEAMS_WEBHOOK_URL not configured"}
 
-    if message_id and not claim_teams_notification_id(message_id):
+    if message_id and not force and not claim_teams_notification_id(message_id):
         logger.info(f"⏭️ Duplicate Teams bounce card prevented for message_id={message_id} ({email}).")
         return {"status": "skipped", "reason": "duplicate_prevented", "message_id": message_id}
 
@@ -1468,8 +1481,19 @@ def send_teams_bounce_notification(
         ],
     }
 
+    payload = {
+        "type": "message",
+        "attachments": [
+            {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": None,
+                "content": card,
+            }
+        ],
+    }
+
     try:
-        r = requests.post(webhook_url, json=card, headers={"Content-Type": "application/json"}, timeout=15)
+        r = requests.post(webhook_url, json=payload, headers={"Content-Type": "application/json"}, timeout=15)
         logger.info(f"Teams bounce card response: {r.status_code}")
         return {"status": "sent", "http_code": r.status_code, "message_id": message_id}
     except Exception as e:

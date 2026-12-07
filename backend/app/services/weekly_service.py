@@ -219,6 +219,8 @@ class WeeklyConferenceService:
             for c in existing_weekly_confs
             if canonicalize_url(c.official_event_url) and len(canonicalize_url(c.official_event_url)) > 12
         }
+        existing_id_map = {c.conference_id: c for c in existing_weekly_confs}
+        seen_speaker_ids = {row[0] for row in self.db.query(WeeklySpeaker.speaker_id).all()}
 
         def _persist_speaker_candidates(
             conf_record: WeeklyConference,
@@ -233,6 +235,8 @@ class WeeklyConferenceService:
             new_cnt = 0
 
             for cand in candidate_speakers:
+                if len(accepted_speakers) >= 100:
+                    break
                 s_name = clean_html_text(cand.get("name", "")).strip()
                 n_key = s_name.lower()
                 if not s_name or n_key in existing_spk_names:
@@ -266,6 +270,9 @@ class WeeklyConferenceService:
                 ver_status = "needs_review"
 
                 speaker_id = generate_weekly_speaker_id(conf_record.conference_id, c_name)
+                if speaker_id in seen_speaker_ids:
+                    continue
+                seen_speaker_ids.add(speaker_id)
                 spk_record = WeeklySpeaker(
                     speaker_id=speaker_id,
                     conference_id=conf_record.conference_id,
@@ -404,9 +411,13 @@ class WeeklyConferenceService:
                 except Exception:
                     link_status = "needs_review"
 
-                # Check if conference already exists in DB (by normalized title+date or canonical URL)
-                existing_match = existing_conf_map.get(dedup_key) or (
-                    existing_canon_map.get(canon_off_url) if canon_off_url else None
+                # Check if conference already exists in DB (by normalized title+date, canonical URL, or generated ID)
+                conf_id = generate_weekly_conference_id(title_norm, conf_start)
+                existing_match = (
+                    existing_conf_map.get(dedup_key)
+                    or (existing_canon_map.get(canon_off_url) if canon_off_url else None)
+                    or existing_id_map.get(conf_id)
+                    or self.db.query(WeeklyConference).filter(WeeklyConference.conference_id == conf_id).first()
                 )
                 if existing_match:
                     conf_record = existing_match
@@ -418,8 +429,8 @@ class WeeklyConferenceService:
                         conf_record.state = state_val
                     if not (conf_record.industry or "").strip() and extracted.industry_category:
                         conf_record.industry = extracted.industry_category
+                    existing_id_map[conf_record.conference_id] = conf_record
                 else:
-                    conf_id = generate_weekly_conference_id(title_norm, conf_start)
                     conf_record = WeeklyConference(
                         conference_id=conf_id,
                         conference_name=title_norm,
@@ -437,9 +448,11 @@ class WeeklyConferenceService:
                         weekly_run_id=run_id,
                         last_checked_at=datetime.utcnow()
                     )
-                    self.db.add(conf_record)
-                    self.db.flush()
+                    with self.db.begin_nested():
+                        self.db.add(conf_record)
+                        self.db.flush()
                     existing_conf_map[dedup_key] = conf_record
+                    existing_id_map[conf_id] = conf_record
                     if canon_off_url and len(canon_off_url) > 12:
                         existing_canon_map[canon_off_url] = conf_record
 

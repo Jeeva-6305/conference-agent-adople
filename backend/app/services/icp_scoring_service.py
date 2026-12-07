@@ -2183,13 +2183,44 @@ def node_1_fetch_unprocessed_from_sheet(
         raise ValueError(f"Unsupported sheet object: {type(sheet)}")
 
     already_processed: Set[str] = state.get("processed_speaker_ids", set())
-    
+    current_run_id: Optional[str] = state.get("current_weekly_run_id")
+
+    # Build strict allowlist of conferences belonging to current_weekly_run_id (and upcoming date window)
+    allowed_conf_ids: Optional[Set[str]] = None
+    allowed_conf_names: Optional[Set[str]] = None
+    if current_run_id:
+        try:
+            from ..database import SessionLocal
+            from ..models import WeeklyConference
+            _db = SessionLocal()
+            try:
+                _q = _db.query(WeeklyConference).filter(
+                    WeeklyConference.weekly_run_id == current_run_id
+                )
+                # Also enforce start_date >= target_sunday if run_id follows WEEK-YYYY-MM-DD_YYYY-MM-DD
+                if current_run_id.startswith("WEEK-") and "_" in current_run_id:
+                    try:
+                        _start_str = current_run_id.replace("WEEK-", "", 1).split("_", 1)[0]
+                        _target_start = datetime.strptime(_start_str, "%Y-%m-%d").date()
+                        _q = _q.filter(WeeklyConference.start_date >= _target_start)
+                    except Exception:
+                        pass
+                _confs = _q.all()
+                if _confs:
+                    allowed_conf_ids = {c.conference_id.strip() for c in _confs if c.conference_id}
+                    allowed_conf_names = {c.conference_name.strip().lower() for c in _confs if c.conference_name}
+            finally:
+                _db.close()
+        except Exception as _e:
+            print(f"⚠️ [Node 1] Could not load WeeklyConference filter for {current_run_id}: {_e}")
+
     clean_leads: List[SpeakerRecord] = []
     company_leads_map: Dict[str, SpeakerRecord] = {}
     seen_ids: Set[str] = set()
     seen_name_companies: Set[str] = set()
     
     skipped_evaluated = 0
+    skipped_non_target_week = 0
     duplicates_count = 0
     invalid_rows_count = 0
 
@@ -2213,6 +2244,13 @@ def node_1_fetch_unprocessed_from_sheet(
         spk_name = clean_string(get_field("Speaker Name", "Speaker_Name", "speaker_name", "Speaker"))
         conf_id = clean_string(get_field("Conference ID", "Conference_ID", "conference_id", "ConferenceId"))
         conf_name = clean_string(get_field("Conference Name", "Conference_Name", "conference_name"))
+
+        if allowed_conf_ids is not None:
+            in_target_id = bool(conf_id and conf_id in allowed_conf_ids)
+            in_target_name = bool(conf_name and conf_name.lower() in (allowed_conf_names or set()))
+            if not in_target_id and not in_target_name:
+                skipped_non_target_week += 1
+                continue
 
         # Exhibitor Incoming Columns
         exh_name = clean_string(get_field("Exhibitor Name", "Exhibitor_Name", "exhibitor_name"))
@@ -2360,11 +2398,12 @@ def node_1_fetch_unprocessed_from_sheet(
                     other_name = spk.speaker_name or spk.exhibitor_name or spk.attendee_name or "Contact"
                     print(f"   👥 Duplicate company '{best_lead.company_name}': Keeping '{display_name}' (Email Score: {best_score}), skipping '{other_name}' (Email Score: {spk_score})")
 
-    weekly_id = deduped_leads[0].weekly_run_id if deduped_leads else None
+    weekly_id = current_run_id or (deduped_leads[0].weekly_run_id if deduped_leads else None)
 
     print(f"📊 [Node 1 Summary]")
     print(f"   • Total rows in sheet: {len(records_raw)}")
     print(f"   • Previously EVALUATED rows skipped: {skipped_evaluated} ⏭️")
+    print(f"   • Non-target / past week rows skipped: {skipped_non_target_week} 📅")
     print(f"   • Duplicates / Blanks filtered: {duplicates_count + invalid_rows_count}")
     print(f"   • Alternate speakers from same company deduplicated: {len(duplicate_speaker_ids)} 👥")
     print(f"   • Unique Companies to Process: {len(deduped_leads)} ✨\n")

@@ -534,6 +534,8 @@ class WeeklyExhibitorService:
                     except Exception:
                         pass
 
+        existing_exh_ids = {r[0] for r in self.db.query(WeeklyExhibitor.exhibitor_id).all()}
+
         for conf in confs_needing_exh:
             conf_name = clean_html_text(conf.conference_name).strip()
             conf_date = conf.start_date
@@ -559,6 +561,9 @@ class WeeklyExhibitorService:
                     raw_email = clean_html_text(raw.get("professional_email", "") or "").strip()
 
                     exh_id = generate_weekly_exhibitor_id(conf.conference_id, comp_name)
+                    if exh_id in existing_exh_ids:
+                        continue
+                    existing_exh_ids.add(exh_id)
                     exh_record = WeeklyExhibitor(
                         exhibitor_id=exh_id,
                         conference_id=conf.conference_id,
