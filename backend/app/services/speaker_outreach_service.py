@@ -1513,6 +1513,8 @@ class SpeakerOutreachService:
             self.db = db
             self._owns_db = False
         self.graph = MSGraphOutreachClient()
+        from .saleshandy_service import SaleshandyClient
+        self.saleshandy = SaleshandyClient()
         self.gemini = GeminiOutreachAgent()
         self.onedrive = OneDriveExcelService()
         from ..storage.excel_manager import ExcelManager
@@ -2956,6 +2958,123 @@ class SpeakerOutreachService:
                 "previews": preview_list
             }
 
+    def run_saleshandy_outreach_send_pass(self, force: bool = False, dry_run_override: Optional[bool] = None) -> Dict[str, Any]:
+        """
+        Independent Saleshandy outreach send pass for Qualified Leads (Pending + Verified + score > 50).
+        Controlled exclusively by SALESHANDY_OUTREACH_ENABLED, independent of OUTREACH_ACTIVE and NON_QUALIFIED_OUTREACH_ACTIVE.
+        """
+        with outreach_lock:
+            self._industry_lookup_cache = None
+            dry_run = dry_run_override if dry_run_override is not None else getattr(settings, "OUTREACH_DRY_RUN", True)
+            enabled = getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False)
+            if not force and not enabled:
+                logger.info("Saleshandy outreach is disabled (SALESHANDY_OUTREACH_ENABLED=false). Pass skipped.")
+                return {"status": "disabled", "message": "Saleshandy outreach disabled (SALESHANDY_OUTREACH_ENABLED=false)."}
+
+            if not dry_run and not self.saleshandy.is_configured():
+                logger.warning("Saleshandy API key or Sequence ID not configured.")
+                return {"status": "error", "message": "Saleshandy API key or Sequence ID not configured."}
+
+            state = load_state()
+            sent_today = get_sent_today(state)
+            daily_cap = getattr(settings, "OUTREACH_DAILY_CAP", 0)
+
+            leads = self._load_qualified_leads()
+            if not leads:
+                leads = self._load_verified_data_leads()
+
+            sent_count = 0
+            skipped_count = 0
+            preview_list = []
+
+            for lead in leads:
+                email = (lead.get("professional_email") or "").strip().lower()
+                if "@" not in email or "." not in email:
+                    skipped_count += 1
+                    continue
+                if (lead.get("email_status") or "").strip().lower() != "verified":
+                    skipped_count += 1
+                    continue
+                score_val = float(lead.get("overall_score") or 0.0)
+                if score_val > 0 and score_val <= 50.0:
+                    skipped_count += 1
+                    continue
+                outreach_st = (lead.get("outreach_status") or "").strip().lower()
+                if outreach_st in ("sent", "sending", "replied", "bounced", "do_not_contact", "failed", "manual_review", "needs_review"):
+                    skipped_count += 1
+                    continue
+
+                already_sent = any(
+                    (s.get("email") or "").strip().lower() == email and s.get("status") == "sent"
+                    for s in state.get("sent_log", [])
+                ) or any(
+                    (t.get("email") or k.split("|")[0]).strip().lower() == email
+                    for k, t in state.get("threads", {}).items()
+                )
+                if already_sent:
+                    skipped_count += 1
+                    continue
+                if daily_cap > 0 and sent_today >= daily_cap:
+                    break
+
+                prep = self._prepare_outreach_email_for_lead(lead)
+                if not prep["ok"]:
+                    skipped_count += 1
+                    continue
+
+                name = lead.get("name") or "there"
+                first_name = name.split()[0] if name else "there"
+                last_name = " ".join(name.split()[1:]) if len(name.split()) > 1 else ""
+                company = lead.get("company_name") or "your organization"
+                conf_name = lead.get("conference_name") or "the upcoming conference"
+                cat_lead = prep["category"]
+                c_type = lead.get("contact_type") or f"Qualified {cat_lead}"
+                subject = prep["subject"]
+                body = prep["body"]
+                full_message = prep["full_message"]
+
+                if dry_run:
+                    preview_list.append({"email": email, "name": name, "company": company, "conference": conf_name, "subject": subject})
+                    sent_count += 1
+                    sent_today += 1
+                    continue
+
+                try:
+                    self._update_qualified_leads_outreach(email=email, updates={"Outreach Status": "sending", "Send Message": full_message}, category=cat_lead)
+                    msg_id, conversation_id = self.saleshandy.enroll_prospect(
+                        to_email=email,
+                        subject=subject,
+                        body=body,
+                        first_name=first_name,
+                        last_name=last_name,
+                        company=company,
+                        conference_name=conf_name,
+                    )
+                    sent_updates = {"Outreach Status": "sent", "Send Message": full_message, "Thread ID": conversation_id}
+                    self._update_qualified_leads_outreach(email=email, updates=sent_updates, thread_id=conversation_id, category=cat_lead)
+
+                    dedupe_key = f"{email}|{conf_name.lower()}"
+                    fresh_state = load_state()
+                    fresh_state.setdefault("sent_log", []).append({
+                        "email": email, "conference_name": conf_name, "name": name,
+                        "contact_type": c_type, "category": cat_lead, "provider": "saleshandy",
+                        "sent_at": now_iso(), "status": "sent",
+                    })
+                    fresh_state.setdefault("threads", {})[dedupe_key] = {
+                        "thread_id": conversation_id, "message_id": msg_id, "name": name,
+                        "email": email, "company": company, "conference": conf_name,
+                        "contact_type": c_type, "send_message": full_message, "provider": "saleshandy",
+                    }
+                    save_state(fresh_state)
+                    self._sync_db_outreach_status(email, "sent", thread_id=conversation_id, full_message=full_message)
+                    sent_count += 1
+                    sent_today += 1
+                except Exception as e:
+                    logger.error(f"Saleshandy enroll failed for {email}: {e}")
+                    skipped_count += 1
+
+            return {"status": "ok", "provider": "saleshandy", "dry_run": dry_run, "sent_count": sent_count, "skipped_count": skipped_count, "preview": preview_list}
+
     def run_non_qualified_outreach_send_pass(
         self,
         force: bool = False,
@@ -3182,6 +3301,123 @@ class SpeakerOutreachService:
                 "template_error_leads": template_error_leads,
                 "previews": preview_list
             }
+
+    def run_saleshandy_outreach_send_pass(self, force: bool = False, dry_run_override: Optional[bool] = None) -> Dict[str, Any]:
+        """
+        Independent Saleshandy outreach send pass for Qualified Leads (Pending + Verified + score > 50).
+        Controlled exclusively by SALESHANDY_OUTREACH_ENABLED, independent of OUTREACH_ACTIVE and NON_QUALIFIED_OUTREACH_ACTIVE.
+        """
+        with outreach_lock:
+            self._industry_lookup_cache = None
+            dry_run = dry_run_override if dry_run_override is not None else getattr(settings, "OUTREACH_DRY_RUN", True)
+            enabled = getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False)
+            if not force and not enabled:
+                logger.info("Saleshandy outreach is disabled (SALESHANDY_OUTREACH_ENABLED=false). Pass skipped.")
+                return {"status": "disabled", "message": "Saleshandy outreach disabled (SALESHANDY_OUTREACH_ENABLED=false)."}
+
+            if not dry_run and not self.saleshandy.is_configured():
+                logger.warning("Saleshandy API key or Sequence ID not configured.")
+                return {"status": "error", "message": "Saleshandy API key or Sequence ID not configured."}
+
+            state = load_state()
+            sent_today = get_sent_today(state)
+            daily_cap = getattr(settings, "OUTREACH_DAILY_CAP", 0)
+
+            leads = self._load_qualified_leads()
+            if not leads:
+                leads = self._load_verified_data_leads()
+
+            sent_count = 0
+            skipped_count = 0
+            preview_list = []
+
+            for lead in leads:
+                email = (lead.get("professional_email") or "").strip().lower()
+                if "@" not in email or "." not in email:
+                    skipped_count += 1
+                    continue
+                if (lead.get("email_status") or "").strip().lower() != "verified":
+                    skipped_count += 1
+                    continue
+                score_val = float(lead.get("overall_score") or 0.0)
+                if score_val > 0 and score_val <= 50.0:
+                    skipped_count += 1
+                    continue
+                outreach_st = (lead.get("outreach_status") or "").strip().lower()
+                if outreach_st in ("sent", "sending", "replied", "bounced", "do_not_contact", "failed", "manual_review", "needs_review"):
+                    skipped_count += 1
+                    continue
+
+                already_sent = any(
+                    (s.get("email") or "").strip().lower() == email and s.get("status") == "sent"
+                    for s in state.get("sent_log", [])
+                ) or any(
+                    (t.get("email") or k.split("|")[0]).strip().lower() == email
+                    for k, t in state.get("threads", {}).items()
+                )
+                if already_sent:
+                    skipped_count += 1
+                    continue
+                if daily_cap > 0 and sent_today >= daily_cap:
+                    break
+
+                prep = self._prepare_outreach_email_for_lead(lead)
+                if not prep["ok"]:
+                    skipped_count += 1
+                    continue
+
+                name = lead.get("name") or "there"
+                first_name = name.split()[0] if name else "there"
+                last_name = " ".join(name.split()[1:]) if len(name.split()) > 1 else ""
+                company = lead.get("company_name") or "your organization"
+                conf_name = lead.get("conference_name") or "the upcoming conference"
+                cat_lead = prep["category"]
+                c_type = lead.get("contact_type") or f"Qualified {cat_lead}"
+                subject = prep["subject"]
+                body = prep["body"]
+                full_message = prep["full_message"]
+
+                if dry_run:
+                    preview_list.append({"email": email, "name": name, "company": company, "conference": conf_name, "subject": subject})
+                    sent_count += 1
+                    sent_today += 1
+                    continue
+
+                try:
+                    self._update_qualified_leads_outreach(email=email, updates={"Outreach Status": "sending", "Send Message": full_message}, category=cat_lead)
+                    msg_id, conversation_id = self.saleshandy.enroll_prospect(
+                        to_email=email,
+                        subject=subject,
+                        body=body,
+                        first_name=first_name,
+                        last_name=last_name,
+                        company=company,
+                        conference_name=conf_name,
+                    )
+                    sent_updates = {"Outreach Status": "sent", "Send Message": full_message, "Thread ID": conversation_id}
+                    self._update_qualified_leads_outreach(email=email, updates=sent_updates, thread_id=conversation_id, category=cat_lead)
+
+                    dedupe_key = f"{email}|{conf_name.lower()}"
+                    fresh_state = load_state()
+                    fresh_state.setdefault("sent_log", []).append({
+                        "email": email, "conference_name": conf_name, "name": name,
+                        "contact_type": c_type, "category": cat_lead, "provider": "saleshandy",
+                        "sent_at": now_iso(), "status": "sent",
+                    })
+                    fresh_state.setdefault("threads", {})[dedupe_key] = {
+                        "thread_id": conversation_id, "message_id": msg_id, "name": name,
+                        "email": email, "company": company, "conference": conf_name,
+                        "contact_type": c_type, "send_message": full_message, "provider": "saleshandy",
+                    }
+                    save_state(fresh_state)
+                    self._sync_db_outreach_status(email, "sent", thread_id=conversation_id, full_message=full_message)
+                    sent_count += 1
+                    sent_today += 1
+                except Exception as e:
+                    logger.error(f"Saleshandy enroll failed for {email}: {e}")
+                    skipped_count += 1
+
+            return {"status": "ok", "provider": "saleshandy", "dry_run": dry_run, "sent_count": sent_count, "skipped_count": skipped_count, "preview": preview_list}
 
     def _resolve_lead_industry_for_card(
         self,
@@ -3881,6 +4117,77 @@ class SpeakerOutreachService:
                 "bounces": bounces_count,
                 "scanned_messages": len(inbox_messages),
             }
+
+    def handle_saleshandy_webhook(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Processes an incoming Saleshandy reply webhook event, matching it to the original outreach
+        and reusing existing Gemini reply analysis + Microsoft Teams Adaptive Card notification.
+        """
+        from_addr = (payload.get("prospect_email") or payload.get("from_email") or payload.get("email") or "").strip().lower()
+        conv_id = str(payload.get("thread_id") or payload.get("conversation_id") or "")
+        msg_id = str(payload.get("message_id") or payload.get("event_id") or f"sh_{from_addr}_{conv_id}")
+        body_text = (payload.get("reply_text") or payload.get("reply_body") or payload.get("body") or "").strip()
+        received_at_str = payload.get("received_at") or payload.get("timestamp") or datetime.utcnow().isoformat()
+
+        if not from_addr:
+            return {"status": "ignored", "reason": "missing_prospect_email"}
+
+        if msg_id in PROCESSED_REPLY_IDS_GLOBAL or msg_id in set(load_state().get("processed_reply_ids", [])):
+            return {"status": "skipped", "reason": "duplicate_reply", "message_id": msg_id}
+
+        if not body_text and conv_id:
+            thread_msgs = self.saleshandy.get_thread_messages(conv_id)
+            if thread_msgs:
+                last_msg = thread_msgs[-1] if isinstance(thread_msgs[-1], dict) else {}
+                body_text = (last_msg.get("body") or last_msg.get("text") or "").strip()
+
+        state = load_state()
+        targets = self._load_monitoring_targets(state.get("threads", {}))
+        matched_targets = self._match_inbox_targets(conv_id, from_addr, [], targets)
+        target_speaker, qualified_target, non_qualified_target, verified_target, _ = matched_targets
+
+        if not target_speaker and not qualified_target and not non_qualified_target and not verified_target:
+            return {"status": "ignored", "reason": "unmatched_target", "email": from_addr}
+
+        mark_reply_processed(msg_id)
+        details = self._extract_target_contact_details(
+            target_speaker=target_speaker,
+            qualified_target=qualified_target,
+            non_qualified_target=non_qualified_target,
+            verified_target=verified_target,
+            fallback_email=from_addr,
+        )
+        contact_name = details["contact_name"]
+        company_name = details["company_name"]
+        conf_name = details["conf_name"]
+        contact_type = details["contact_type"]
+        contact_email = details["contact_email"]
+        industry_display = details["industry"]
+
+        analysis = self.gemini.analyze_reply(body_text, name=contact_name, company=company_name, conf=conf_name)
+        intent = analysis.get("intent", "OTHER")
+        sentiment = analysis.get("sentiment", "Neutral")
+
+        send_teams_reply_notification(
+            speaker_name=contact_name,
+            email=contact_email,
+            conf_name=conf_name,
+            intent=intent,
+            sentiment=sentiment,
+            reply_text=body_text,
+            contact_type=contact_type,
+            company_name=company_name,
+            industry=industry_display,
+            timestamp=received_at_str,
+            message_id=msg_id,
+        )
+        return {
+            "status": "processed",
+            "message_id": msg_id,
+            "email": contact_email,
+            "intent": intent,
+            "sentiment": sentiment,
+        }
 
     def send_manual_lead_outreach(
         self,

@@ -133,6 +133,27 @@ def weekly_speaker_reply_watcher_job():
             svc.close()
 
 
+def saleshandy_outreach_sender_job():
+    """
+    Independent Scheduled Outreach Job for Saleshandy:
+    Triggered every Thursday at SALESHANDY_SEND_TIME (20:00 IST / 8:00 PM Asia/Kolkata).
+    Safely skips if SALESHANDY_OUTREACH_ENABLED is False.
+    """
+    if not getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False):
+        logger.info("ℹ️ [Saleshandy Outreach Sender] SALESHANDY_OUTREACH_ENABLED is False. Skipping.")
+        return
+    svc = None
+    try:
+        from ..services.speaker_outreach_service import SpeakerOutreachService
+        svc = SpeakerOutreachService()
+        svc.run_saleshandy_outreach_send_pass()
+    except Exception as e:
+        logger.error(f"❌ [Saleshandy Outreach Sender] Error in scheduled job: {e}", exc_info=True)
+    finally:
+        if svc:
+            svc.close()
+
+
 def weekly_speaker_bounce_watcher_job():
     """
     Independent Bounce & NDR Watcher:
@@ -149,6 +170,27 @@ def weekly_speaker_bounce_watcher_job():
         svc.poll_bounces()
     except Exception as e:
         logger.error(f"❌ [Bounce Watcher] Error in bounce watcher job: {e}", exc_info=True)
+    finally:
+        if svc:
+            svc.close()
+
+
+def saleshandy_outreach_sender_job():
+    """
+    Independent Scheduled Outreach Job for Saleshandy:
+    Triggered every Thursday at SALESHANDY_SEND_TIME (20:00 IST / 8:00 PM Asia/Kolkata).
+    Safely skips if SALESHANDY_OUTREACH_ENABLED is False.
+    """
+    if not getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False):
+        logger.info("ℹ️ [Saleshandy Outreach Sender] SALESHANDY_OUTREACH_ENABLED is False. Skipping.")
+        return
+    svc = None
+    try:
+        from ..services.speaker_outreach_service import SpeakerOutreachService
+        svc = SpeakerOutreachService()
+        svc.run_saleshandy_outreach_send_pass()
+    except Exception as e:
+        logger.error(f"❌ [Saleshandy Outreach Sender] Error in scheduled job: {e}", exc_info=True)
     finally:
         if svc:
             svc.close()
@@ -175,6 +217,27 @@ def weekly_speaker_scheduled_send_job():
             svc.close()
 
 
+def saleshandy_outreach_sender_job():
+    """
+    Independent Scheduled Outreach Job for Saleshandy:
+    Triggered every Thursday at SALESHANDY_SEND_TIME (20:00 IST / 8:00 PM Asia/Kolkata).
+    Safely skips if SALESHANDY_OUTREACH_ENABLED is False.
+    """
+    if not getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False):
+        logger.info("ℹ️ [Saleshandy Outreach Sender] SALESHANDY_OUTREACH_ENABLED is False. Skipping.")
+        return
+    svc = None
+    try:
+        from ..services.speaker_outreach_service import SpeakerOutreachService
+        svc = SpeakerOutreachService()
+        svc.run_saleshandy_outreach_send_pass()
+    except Exception as e:
+        logger.error(f"❌ [Saleshandy Outreach Sender] Error in scheduled job: {e}", exc_info=True)
+    finally:
+        if svc:
+            svc.close()
+
+
 def weekly_non_qualified_scheduled_send_job():
     """
     Scheduled Outreach Job for Non-Qualified Leads (ICP score < 50):
@@ -191,6 +254,27 @@ def weekly_non_qualified_scheduled_send_job():
         svc.run_non_qualified_outreach_send_pass()
     except Exception as e:
         logger.error(f"❌ [Non-Qualified Outreach Sender] Error in scheduled email send job: {e}", exc_info=True)
+    finally:
+        if svc:
+            svc.close()
+
+
+def saleshandy_outreach_sender_job():
+    """
+    Independent Scheduled Outreach Job for Saleshandy:
+    Triggered every Thursday at SALESHANDY_SEND_TIME (20:00 IST / 8:00 PM Asia/Kolkata).
+    Safely skips if SALESHANDY_OUTREACH_ENABLED is False.
+    """
+    if not getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False):
+        logger.info("ℹ️ [Saleshandy Outreach Sender] SALESHANDY_OUTREACH_ENABLED is False. Skipping.")
+        return
+    svc = None
+    try:
+        from ..services.speaker_outreach_service import SpeakerOutreachService
+        svc = SpeakerOutreachService()
+        svc.run_saleshandy_outreach_send_pass()
+    except Exception as e:
+        logger.error(f"❌ [Saleshandy Outreach Sender] Error in scheduled job: {e}", exc_info=True)
     finally:
         if svc:
             svc.close()
@@ -215,6 +299,27 @@ def reporting_live_refresh_job():
             svc.close()
 
 
+def saleshandy_outreach_sender_job():
+    """
+    Independent Scheduled Outreach Job for Saleshandy:
+    Triggered every Thursday at SALESHANDY_SEND_TIME (20:00 IST / 8:00 PM Asia/Kolkata).
+    Safely skips if SALESHANDY_OUTREACH_ENABLED is False.
+    """
+    if not getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False):
+        logger.info("ℹ️ [Saleshandy Outreach Sender] SALESHANDY_OUTREACH_ENABLED is False. Skipping.")
+        return
+    svc = None
+    try:
+        from ..services.speaker_outreach_service import SpeakerOutreachService
+        svc = SpeakerOutreachService()
+        svc.run_saleshandy_outreach_send_pass()
+    except Exception as e:
+        logger.error(f"❌ [Saleshandy Outreach Sender] Error in scheduled job: {e}", exc_info=True)
+    finally:
+        if svc:
+            svc.close()
+
+
 def weekly_report_generation_job():
     """
     Isolated Automated Weekly Report Generation Job:
@@ -229,6 +334,27 @@ def weekly_report_generation_job():
         logger.info(f"📊 [Weekly Report Archiver] Automated weekly report check completed: {res.get('weeks_processed')} weeks processed.")
     except Exception as e:
         logger.error(f"❌ [Weekly Report Archiver] Error in automated weekly report job: {e}", exc_info=True)
+    finally:
+        if svc:
+            svc.close()
+
+
+def saleshandy_outreach_sender_job():
+    """
+    Independent Scheduled Outreach Job for Saleshandy:
+    Triggered every Thursday at SALESHANDY_SEND_TIME (20:00 IST / 8:00 PM Asia/Kolkata).
+    Safely skips if SALESHANDY_OUTREACH_ENABLED is False.
+    """
+    if not getattr(settings, "SALESHANDY_OUTREACH_ENABLED", False):
+        logger.info("ℹ️ [Saleshandy Outreach Sender] SALESHANDY_OUTREACH_ENABLED is False. Skipping.")
+        return
+    svc = None
+    try:
+        from ..services.speaker_outreach_service import SpeakerOutreachService
+        svc = SpeakerOutreachService()
+        svc.run_saleshandy_outreach_send_pass()
+    except Exception as e:
+        logger.error(f"❌ [Saleshandy Outreach Sender] Error in scheduled job: {e}", exc_info=True)
     finally:
         if svc:
             svc.close()
@@ -329,6 +455,22 @@ def start_scheduler():
             trigger=CronTrigger(day_of_week=nq_outreach_day, hour=nq_hour, minute=nq_min, timezone=nq_outreach_tz),
             id="weekly_non_qualified_scheduled_send_job",
             name=f"Scheduled Non-Qualified Outreach Sender ({nq_outreach_day.upper()} {nq_send_time_str})",
+            replace_existing=True
+        )
+
+        # 6b. Independent Scheduled Saleshandy Outreach Sender (Every Thursday at 20:00 / 8:00 PM Asia/Kolkata)
+        sh_send_time_str = getattr(settings, "SALESHANDY_SEND_TIME", "20:00")
+        sh_outreach_tz = getattr(settings, "OUTREACH_TIMEZONE", "Asia/Kolkata")
+        sh_outreach_day = getattr(settings, "SALESHANDY_SEND_DAY", "thu")
+        try:
+            sh_hour, sh_min = [int(p) for p in sh_send_time_str.split(":", 1)]
+        except Exception:
+            sh_hour, sh_min = 20, 0
+        scheduler.add_job(
+            saleshandy_outreach_sender_job,
+            trigger=CronTrigger(day_of_week=sh_outreach_day, hour=sh_hour, minute=sh_min, timezone=sh_outreach_tz),
+            id="saleshandy_outreach_sender_job",
+            name=f"Scheduled Saleshandy Outreach Sender ({sh_outreach_day.upper()} {sh_send_time_str} {sh_outreach_tz})",
             replace_existing=True
         )
 

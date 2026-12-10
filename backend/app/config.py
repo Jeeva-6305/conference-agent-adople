@@ -169,6 +169,13 @@ class Settings:
     NON_QUALIFIED_OUTREACH_SEND_TIME: str = os.getenv("NON_QUALIFIED_SEND_TIME", "20:00")
     NON_QUALIFIED_OUTREACH_SEND_DAY: str = os.getenv("NON_QUALIFIED_SEND_DAY", "fri")
     NON_QUALIFIED_OUTREACH_DAILY_CAP: int = int(os.getenv("NON_QUALIFIED_DAILY_CAP", "0"))
+    SALESHANDY_OUTREACH_ENABLED: bool = os.getenv("SALESHANDY_OUTREACH_ENABLED", "false").lower() in ("1", "true", "yes")
+    SALESHANDY_API_KEY: str = os.getenv("SALESHANDY_API_KEY", "")
+    SALESHANDY_SEQUENCE_ID: str = os.getenv("SALESHANDY_SEQUENCE_ID", "")
+    SALESHANDY_WEBHOOK_SECRET: str = os.getenv("SALESHANDY_WEBHOOK_SECRET", "")
+    SALESHANDY_SEND_TIME: str = os.getenv("SALESHANDY_SEND_TIME", "20:00")
+    SALESHANDY_SEND_DAY: str = os.getenv("SALESHANDY_SEND_DAY", "thu")
+    SALESHANDY_API_BASE_URL: str = os.getenv("SALESHANDY_API_BASE_URL", "https://open-api.saleshandy.com")
     NON_QUALIFIED_DRY_RUN: bool = os.getenv("NON_QUALIFIED_DRY_RUN", "0").lower() in ("1", "true", "yes")
     
     FOLLOW_UP_ENABLED: bool = os.getenv("FOLLOW_UP_ENABLED", "false").lower() in ("1", "true", "yes")

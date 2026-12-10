@@ -884,6 +884,28 @@ def poll_outreach_bounces(db: Session = Depends(get_db)):
     return svc.poll_bounces()
 
 
+@app.get("/api/outreach/saleshandy-webhook")
+def verify_saleshandy_webhook():
+    return {"status": "ok"}
+
+
+@app.post("/api/outreach/saleshandy-webhook")
+def receive_saleshandy_webhook(
+    payload: Optional[dict] = None,
+    x_saleshandy_secret: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """Receives Saleshandy reply webhook events and routes them through existing reply analysis + Teams card."""
+    expected_secret = getattr(settings, "SALESHANDY_WEBHOOK_SECRET", "")
+    if expected_secret and x_saleshandy_secret != expected_secret:
+        raise HTTPException(status_code=401, detail="Invalid Saleshandy webhook secret")
+    if not payload:
+        return {"status": "ok", "message": "webhook_test_ok"}
+    from .services.speaker_outreach_service import SpeakerOutreachService
+    svc = SpeakerOutreachService(db=db)
+    return svc.handle_saleshandy_webhook(payload)
+
+
 @app.get("/api/outreach/template")
 def get_outreach_templates():
     """
