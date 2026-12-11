@@ -249,8 +249,11 @@ def task_scrape_and_ingest():
             if not extracted or not extracted.is_valid_usa_conference:
                 continue
 
-            conf_start = date.fromisoformat(extracted.start_date)
-            conf_end = date.fromisoformat(extracted.end_date)
+            try:
+                conf_start = date.fromisoformat(extracted.start_date)
+                conf_end = date.fromisoformat(extracted.end_date)
+            except (ValueError, TypeError):
+                continue
             
             # Strict T-2 publication logic: only conferences whose start date is exactly T-2 (today + 2 days)
             is_exact_t2 = (conf_start == exact_t2_date)

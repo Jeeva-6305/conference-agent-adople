@@ -375,7 +375,7 @@ def clean_html(html_text: str) -> str:
 
 def extract_body_text_ms(msg: Dict[str, Any]) -> str:
     """Extracts clean text body from Microsoft Graph message object."""
-    body_obj = msg.get("body", {})
+    body_obj = msg.get("body") or {}
     content = body_obj.get("content", "")
     c_type = body_obj.get("contentType", "").lower()
     if c_type == "html" or "<p>" in content or "<br>" in content:
@@ -400,7 +400,7 @@ def is_bounce_email(msg: Dict[str, Any], body_text: str = "") -> bool:
     - Detects NDR / bounce subjects ('Undeliverable:', 'Delivery has failed', 'Delivery Status Notification', etc.)
     - Detects NDR body signatures and standard RFC failure codes (550, 554, etc.)
     """
-    from_obj = msg.get("from", {}).get("emailAddress", {})
+    from_obj = (msg.get("from") or {}).get("emailAddress") or {}
     from_addr = str(from_obj.get("address", "")).strip().lower()
     from_name = str(from_obj.get("name", "")).strip().lower()
     subject = str(msg.get("subject", "")).strip().lower()
@@ -659,9 +659,9 @@ def mark_reply_processed(msg_id: str):
     """Atomically commits a reply message ID to in-memory set and disk immediately."""
     if not msg_id:
         return
-    PROCESSED_REPLY_IDS_GLOBAL.add(msg_id)
     state_file = get_state_file_path()
     with state_lock:
+        PROCESSED_REPLY_IDS_GLOBAL.add(msg_id)
         current = _read_state_file_unlocked(state_file)
         pids = set(current.get("processed_reply_ids", []))
         pids.add(msg_id)
@@ -677,10 +677,10 @@ def mark_bounce_processed(msg_id: str):
     """Atomically commits a bounce message ID to bounce/reply sets and disk immediately."""
     if not msg_id:
         return
-    PROCESSED_BOUNCE_IDS_GLOBAL.add(msg_id)
-    PROCESSED_REPLY_IDS_GLOBAL.add(msg_id)
     state_file = get_state_file_path()
     with state_lock:
+        PROCESSED_BOUNCE_IDS_GLOBAL.add(msg_id)
+        PROCESSED_REPLY_IDS_GLOBAL.add(msg_id)
         current = _read_state_file_unlocked(state_file)
         bids = set(current.get("processed_bounce_ids", []))
         bids.add(msg_id)
@@ -1221,7 +1221,7 @@ def build_conversation_transcript_ms(messages: List[Dict[str, Any]], my_email: s
     """
     blocks = []
     for msg in messages:
-        from_obj = msg.get("from", {}).get("emailAddress", {})
+        from_obj = (msg.get("from") or {}).get("emailAddress") or {}
         sender_email = from_obj.get("address", "").lower()
         sender_name = from_obj.get("name", "")
         dt_str = msg.get("receivedDateTime", "")[:16].replace("T", " ")

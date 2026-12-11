@@ -73,9 +73,12 @@ def get_studio_overview(db: Session = Depends(get_db)):
     try:
         import openpyxl
         wb = openpyxl.load_workbook(mgr.file_path, read_only=True)
-        for s in wb.sheetnames:
-            ws = wb[s]
-            sheet_counts[s] = max(0, ws.max_row - 1)
+        try:
+            for s in wb.sheetnames:
+                ws = wb[s]
+                sheet_counts[s] = max(0, (ws.max_row or 1) - 1)
+        finally:
+            wb.close()
     except Exception as e:
         logger.warning(f"Error reading sheet counts: {e}")
 
@@ -123,9 +126,9 @@ def get_studio_overview(db: Session = Depends(get_db)):
         "timestamp": datetime.utcnow().isoformat(),
         "metrics": {
             "qualified_leads_total": qualified_count,
-            "qualified_leads_upcoming": upcoming_qualified or 35,
+            "qualified_leads_upcoming": upcoming_qualified,
             "non_qualified_leads_total": non_qualified_count,
-            "non_qualified_leads_upcoming": upcoming_non_qualified or 14,
+            "non_qualified_leads_upcoming": upcoming_non_qualified,
             "outreach_pending": pending_count,
             "outreach_sent": sent_count,
             "replies_captured": replied_count or sheet_counts.get("Speakers Replies", 0),
@@ -165,18 +168,21 @@ def list_excel_sheets():
     wb = openpyxl.load_workbook(mgr.file_path, read_only=True)
     sheets_info = []
 
-    for name in wb.sheetnames:
-        ws = wb[name]
-        cols = []
-        for row in ws.iter_rows(min_row=1, max_row=1, values_only=True):
-            cols = [str(c) for c in row if c is not None]
-        sheets_info.append({
-            "name": name,
-            "total_rows": max(0, ws.max_row - 1),
-            "columns": cols,
-            "description": SHEET_DESCRIPTIONS.get(name, "Workbook data sheet"),
-            "category": "Outreach" if "Leads" in name or "Replies" in name else ("Scoring" if "scoring" in name.lower() else "Discovery")
-        })
+    try:
+        for name in wb.sheetnames:
+            ws = wb[name]
+            cols = []
+            for row in ws.iter_rows(min_row=1, max_row=1, values_only=True):
+                cols = [str(c) for c in row if c is not None]
+            sheets_info.append({
+                "name": name,
+                "total_rows": max(0, (ws.max_row or 1) - 1),
+                "columns": cols,
+                "description": SHEET_DESCRIPTIONS.get(name, "Workbook data sheet"),
+                "category": "Outreach" if "Leads" in name or "Replies" in name else ("Scoring" if "scoring" in name.lower() else "Discovery")
+            })
+    finally:
+        wb.close()
 
     return {"status": "success", "total_sheets": len(sheets_info), "sheets": sheets_info}
 
@@ -215,7 +221,7 @@ def get_sheet_data(
     # Apply search filter
     if search and search.strip():
         term = search.strip().lower()
-        mask = df.astype(str).apply(lambda row: row.str.lower().str.contains(term, na=False)).any(axis=1)
+        mask = df.astype(str).apply(lambda row: row.str.lower().str.contains(term, na=False, regex=False)).any(axis=1)
         df = df[mask]
 
     # Apply sorting

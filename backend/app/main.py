@@ -2,7 +2,7 @@ import os
 import logging
 from datetime import date, timedelta
 from typing import List, Optional
-from fastapi import FastAPI, Depends, Query, HTTPException, BackgroundTasks
+from fastapi import FastAPI, Depends, Query, HTTPException, BackgroundTasks, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy.orm import Session
@@ -892,7 +892,7 @@ def verify_saleshandy_webhook():
 @app.post("/api/outreach/saleshandy-webhook")
 def receive_saleshandy_webhook(
     payload: Optional[dict] = None,
-    x_saleshandy_secret: Optional[str] = None,
+    x_saleshandy_secret: Optional[str] = Header(None),
     db: Session = Depends(get_db),
 ):
     """Receives Saleshandy reply webhook events and routes them through existing reply analysis + Teams card."""

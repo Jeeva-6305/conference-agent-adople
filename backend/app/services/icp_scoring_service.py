@@ -1212,7 +1212,7 @@ def build_qualified_leads_rows(
     if ranked_leads:
         for lead in ranked_leads:
             score = float(lead.overall_score or 0.0)
-            if score <= min_score:
+            if score < min_score:
                 continue
 
             prof = lead.evaluated_lead.enriched_lead.profile

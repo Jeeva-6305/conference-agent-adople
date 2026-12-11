@@ -11,8 +11,10 @@ import requests as std_requests
 from bs4 import BeautifulSoup
 try:
     from curl_cffi import requests as cffi_requests
+    HAVE_CURL_CFFI = True
 except ImportError:
     import requests as cffi_requests
+    HAVE_CURL_CFFI = False
 from ..config import settings
 from ..schemas import RawEventData, AIConferenceExtraction, SpeakerDetailItem, AttendeeDetailItem
 from ..scrapers.base_scraper import clean_html_text, extract_date_range_from_text
@@ -623,7 +625,8 @@ def search_linkedin_candidates(speaker_name: str, company_name: str = "", job_ti
 
     candidates = []
     seen_urls = set()
-    s = cffi_requests.Session(impersonate="chrome120")
+    session_kwargs = {"impersonate": "chrome120"} if HAVE_CURL_CFFI else {}
+    s = cffi_requests.Session(**session_kwargs)
 
     for q in queries[:2]:
         try:

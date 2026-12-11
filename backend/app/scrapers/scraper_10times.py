@@ -51,9 +51,11 @@ class TenTimesScraper(BaseScraper):
             logger.warning(f"[{self.source_name}] 10times live crawl notice: {e}")
 
         # 2. Sanctioned Tavily Search over 10times indexed USA conferences for the target week
-        mon_abbr = win_start.strftime("%b")
         month_name = win_start.strftime("%B")
-        day_terms = " OR ".join(f'"{mon_abbr} {(win_start + timedelta(days=i)).day}"' for i in range((win_end - win_start).days + 1))
+        day_terms = " OR ".join(
+            f'"{(win_start + timedelta(days=i)).strftime("%b")} {(win_start + timedelta(days=i)).day}"'
+            for i in range((win_end - win_start).days + 1)
+        )
         queries = [
             f'site:10times.com ({day_terms}) "{win_start.year}" ("United States" OR "USA") (conference OR summit OR expo)',
             f'site:10times.com "{month_name} {win_start.year}" ("United States" OR "USA") (AI OR Healthcare OR Medical OR Finance OR FinTech OR Cybersecurity)',
