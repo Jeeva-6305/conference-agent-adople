@@ -28,7 +28,7 @@ export const OutreachStudio: React.FC<OutreachStudioProps> = ({
   const filteredLeads = leads.filter(lead => {
     if (filterType === 'qualified' && !lead.is_qualified) return false;
     if (filterType === 'non-qualified' && lead.is_qualified) return false;
-    if (statusFilter !== 'all' && lead.outreach_status.toLowerCase() !== statusFilter.toLowerCase()) return false;
+    if (statusFilter !== 'all' && (lead.outreach_status || '').toLowerCase() !== statusFilter.toLowerCase()) return false;
     if (search.trim()) {
       const term = search.toLowerCase();
       const haystack = `${lead.contact_name} ${lead.company_name} ${lead.conference_name} ${lead.professional_email}`.toLowerCase();
@@ -196,7 +196,7 @@ export const OutreachStudio: React.FC<OutreachStudioProps> = ({
               {filteredLeads.map((lead) => {
                 const isSelected = selectedIds.has(lead.id);
                 const score = Number(lead.overall_score || 0);
-                const isSent = lead.outreach_status.toLowerCase() === 'sent';
+                const isSent = (lead.outreach_status || '').toLowerCase() === 'sent';
 
                 return (
                   <tr

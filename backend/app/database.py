@@ -34,6 +34,8 @@ def get_engine():
                 connect_args={"connect_timeout": 5},
                 echo_pool=False
             )
+            with engine.connect():
+                pass
             logger.info(f"Connected successfully to PostgreSQL at {settings.DATABASE_URL}")
             logger.info(f"Connection pool configured: size=10, max_overflow=10, timeout=15s")
             return engine
