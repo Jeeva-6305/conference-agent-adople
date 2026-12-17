@@ -468,7 +468,7 @@ class SpeakerEnrichmentService:
                             main_spk.linkedin_url = new_li
                         self.db.commit()
                 except Exception:
-                    pass
+                    self.db.rollback()
 
                 # B. Stage for bulk Local Excel update
                 local_excel_batch.append({

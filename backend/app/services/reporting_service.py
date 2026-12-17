@@ -55,7 +55,7 @@ from .speaker_outreach_service import (
 
 logger = logging.getLogger("reporting_service")
 
-BASE_PROJECT_DIR = Path("/home/ubuntu/Deploy/conference agent/conference-agent-adople-feat-jeeva")
+BASE_PROJECT_DIR = Path(__file__).resolve().parents[3]
 REPORTS_DIR = BASE_PROJECT_DIR / "data" / "reports"
 ARCHIVE_DIR = REPORTS_DIR / "archive"
 CACHE_DIR = REPORTS_DIR / "cache"

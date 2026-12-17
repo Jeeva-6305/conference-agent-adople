@@ -534,8 +534,11 @@ class OneDriveExcelService:
 
             # Keep ONLY verified speaker records relevant to upcoming conferences.
             # Avoid adding unverified speaker records that are marked as 'needs_review' without email or LinkedIn.
-            has_contact = bool((spk.professional_email or "").strip() or (spk.personal_linkedin_url or "").strip())
-            is_verified = (spk.verification_status or "").strip().lower() in ("verified", "accept_all")
+            has_contact = bool(
+                (getattr(spk, "professional_email", None) or getattr(spk, "email", None) or "").strip()
+                or (getattr(spk, "personal_linkedin_url", None) or getattr(spk, "linkedin_url", None) or "").strip()
+            )
+            is_verified = (getattr(spk, "verification_status", None) or "").strip().lower() in ("verified", "accept_all")
             if not (has_contact or is_verified):
                 skipped_count += 1
                 continue
@@ -975,8 +978,11 @@ class OneDriveExcelService:
 
             # Keep ONLY verified speaker records relevant to upcoming conferences.
             # Avoid adding unverified speaker records that are marked as 'needs_review' without email or LinkedIn.
-            has_contact = bool((spk.professional_email or "").strip() or (spk.personal_linkedin_url or "").strip())
-            is_verified = (spk.verification_status or "").strip().lower() in ("verified", "accept_all")
+            has_contact = bool(
+                (getattr(spk, "professional_email", None) or getattr(spk, "email", None) or "").strip()
+                or (getattr(spk, "personal_linkedin_url", None) or getattr(spk, "linkedin_url", None) or "").strip()
+            )
+            is_verified = (getattr(spk, "verification_status", None) or "").strip().lower() in ("verified", "accept_all")
             if not (has_contact or is_verified):
                 skipped_count += 1
                 continue

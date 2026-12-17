@@ -43,6 +43,7 @@ class Settings:
         "https://defaultbea3524823744c5c95d34a5f7071d9.88.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/02/workflows/65dbfcbeb4244e48bbbdc8efb8e55874/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=X5RzCAGsf3_Dr9hw_yIC1Lbp26SuS3bBuJebBHnPLEY"
     )
     TEAMS_CARD_ENABLED: bool = os.getenv("TEAMS_CARD_ENABLED", "false").lower() in ("true", "1", "yes")
+    GOOGLE_SHEETS_SPREADSHEET_ID: str = os.getenv("GOOGLE_SHEETS_SPREADSHEET_ID", "")
 
     # Email Notification Settings
     NOTIFICATION_RECIPIENT_EMAIL: str = os.getenv("NOTIFICATION_RECIPIENT_EMAIL", "jeevanandham@adople.ai")
@@ -172,6 +173,7 @@ class Settings:
     SALESHANDY_OUTREACH_ENABLED: bool = os.getenv("SALESHANDY_OUTREACH_ENABLED", "false").lower() in ("1", "true", "yes")
     SALESHANDY_API_KEY: str = os.getenv("SALESHANDY_API_KEY", "")
     SALESHANDY_SEQUENCE_ID: str = os.getenv("SALESHANDY_SEQUENCE_ID", "")
+    SALESHANDY_NON_QUALIFIED_SEQUENCE_ID: str = os.getenv("SALESHANDY_NON_QUALIFIED_SEQUENCE_ID", "")
     SALESHANDY_WEBHOOK_SECRET: str = os.getenv("SALESHANDY_WEBHOOK_SECRET", "")
     SALESHANDY_SEND_TIME: str = os.getenv("SALESHANDY_SEND_TIME", "20:00")
     SALESHANDY_SEND_DAY: str = os.getenv("SALESHANDY_SEND_DAY", "thu")

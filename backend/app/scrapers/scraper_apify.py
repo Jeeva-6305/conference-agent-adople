@@ -36,7 +36,7 @@ class ApifyScraperBase:
             response = requests.post(
                 url,
                 headers=headers,
-                json={"content": input_data},
+                json=input_data,
                 timeout=60
             )
 

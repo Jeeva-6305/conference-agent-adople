@@ -10,8 +10,6 @@ interface EmailModalProps {
 }
 
 export const EmailModal: React.FC<EmailModalProps> = ({ lead, onClose, onSuccess }) => {
-  if (!lead) return null;
-
   const [subject, setSubject] = useState<string>('');
   const [body, setBody] = useState<string>('');
   const [useLLM, setUseLLM] = useState<boolean>(false);
@@ -25,8 +23,12 @@ export const EmailModal: React.FC<EmailModalProps> = ({ lead, onClose, onSuccess
   const [templateFile, setTemplateFile] = useState<string>('');
 
   useEffect(() => {
-    generateContent();
+    if (lead) {
+      generateContent();
+    }
   }, [lead]);
+
+  if (!lead) return null;
 
   const generateContent = async () => {
     setGenerating(true);

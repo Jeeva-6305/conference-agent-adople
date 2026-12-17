@@ -32,8 +32,10 @@ class SaleshandyClient:
 
     def _get_first_step_id(self, seq_id: str) -> str:
         """Fetches the first stepId of a Saleshandy sequence."""
-        if getattr(self, "_cached_step_id", None):
-            return self._cached_step_id
+        if not hasattr(self, "_cached_step_ids"):
+            self._cached_step_ids: Dict[str, str] = {}
+        if seq_id in self._cached_step_ids:
+            return self._cached_step_ids[seq_id]
         try:
             resp = requests.get(f"{self.base_url}/v1/sequences/{seq_id}", headers=self._headers(), timeout=20)
             if resp.status_code == 200:
@@ -41,8 +43,8 @@ class SaleshandyClient:
                 payload = data.get("payload") or data.get("data") or data
                 steps = payload.get("steps") or []
                 if steps and isinstance(steps[0], dict) and steps[0].get("id"):
-                    self._cached_step_id = str(steps[0]["id"])
-                    return self._cached_step_id
+                    self._cached_step_ids[seq_id] = str(steps[0]["id"])
+                    return self._cached_step_ids[seq_id]
         except Exception as e:
             logger.warning(f"Could not fetch stepId for sequence {seq_id}: {e}")
         return seq_id
